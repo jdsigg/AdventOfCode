@@ -1,9 +1,9 @@
 const fs = require('node:fs');
-const { count } = require('../../common/utils/count');
+const { groupAndCountMembers } = require('../../common/utils/count');
 const input = fs.readFileSync('./input.txt', 'utf-8').split('\n').map(Number);
 
 function solve(input, reverse) {
-    const numberToOccurrence = count(input);
+    const numberToOccurrence = groupAndCountMembers(input);
 
     // Top 3 for part 1, bottom 3 for part 2.
     const sortFn = (a, b) =>

@@ -5,7 +5,7 @@
  * 
  * @param collection
  */
-function count(collection, hashFn = (x) => x) {
+function groupAndCountMembers(collection, hashFn = (x) => x) {
     const map = new Map();
     for (const x of collection) {
         const key = hashFn(x);
@@ -16,4 +16,4 @@ function count(collection, hashFn = (x) => x) {
 }
 
 
-module.exports = { count };
+module.exports = { groupAndCountMembers };

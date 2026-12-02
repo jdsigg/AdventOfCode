@@ -1,4 +1,4 @@
-const { count } = require('../../common/utils/count');
+const { groupAndCountMembers } = require('../../common/utils/count');
 const fs = require('node:fs');
 const input = fs.readFileSync('./input.txt', 'utf-8').split('');
 
@@ -36,7 +36,7 @@ function part1(input) {
 function part2(input) {
     const optimalInstructionOrder = ['r', 'v', 'b', 'g', 'y', 'o'];
     const newInstruction = [];
-    const lettersToOccurrence = count(input);
+    const lettersToOccurrence = groupAndCountMembers(input);
     for (const letter of optimalInstructionOrder) {
         for (let i = 0; i < lettersToOccurrence.get(letter) || 0; i++) {
             newInstruction.push(letter);
