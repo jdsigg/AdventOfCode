@@ -9,7 +9,7 @@ function solve(input) {
         for(let N = 1; N <= barcode.length; N++) {
             const buckets = Array.from({ length: N }, () => new Set());
             for (let i = 0; i < barcode.length; i++) {
-                // '?' doesn't matter since it can be whatever is for the instruction.
+                // '?' doesn't matter since it can be whatever is needed for the instruction.
                 if (barcode[i] !== '?') {
                     buckets[i % N].add(barcode[i]);
                 }
