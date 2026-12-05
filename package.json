@@ -4,6 +4,7 @@
   "description": "John Sigg's repo of Advent of Code solutions",
   "type": "module",
   "scripts": {
+    "create": "node scripts/create.ts",
     "solve": "node scripts/solve.ts",
     "typecheck": "tsc --noEmit"
   },
