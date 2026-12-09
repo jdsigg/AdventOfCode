@@ -1,5 +1,4 @@
 import fs from 'node:fs';
-import { allPermutationsUpToSize } from '../../common/utils/sequence.ts';
 import { Queue } from '../../common/structures/queue.ts';
 
 const input: string[] = fs.readFileSync('./input.txt', 'utf-8').trim().split(' ');
