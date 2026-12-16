@@ -1,0 +1,3 @@
+Seed: qkftmdcw
+Password start: 1485
+Password length: 16

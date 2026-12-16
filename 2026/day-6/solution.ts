@@ -1,156 +1,161 @@
 import fs from 'node:fs';
 import { Edge, Graph, Node } from '../../common/structures/graph.ts';
-import { Queue } from '../../common/structures/queue.ts';
 import { Vec2 } from '../../common/structures/vector.ts';
 
 const input: string[] = fs.readFileSync('./input.txt', 'utf-8').trim().split('\n');
 
-function buildGraph(input: string[]): Graph<string> {
-    const graph: Graph<string> = new Graph(/* directed= */ false);
+function buildGraph(input: string[]): Graph<Vec2> {
+    const graph: Graph<Vec2> = new Graph(/* directed= */ false);
+    const nodesById = new Map<string, Node<Vec2>>();
+    const getOrCreateNode = (id: string): Node<Vec2> => {
+        let node = nodesById.get(id);
+        if (!node) {
+            node = new Node(id, Vec2.ORIGIN.copy());
+            nodesById.set(id, node);
+            graph.addNode(node);
+        }
+        return node;
+    };
+
     for (const line of input) {
         const [from, unparsedToList] = line.split('-');
-        const toList = unparsedToList.split(',');
+        const fromNode = getOrCreateNode(from);
 
-        const fromNode = new Node(from, /* value= */'');
-        for (const item of toList) {
-            const toNode = new Node(item, /* value= */'');
-            const edge = new Edge(fromNode, toNode);
-            graph.addEdge(edge);
+        for (const item of unparsedToList.split(',')) {
+            const toNode = getOrCreateNode(item);
+            graph.addEdge(new Edge(fromNode, toNode));
+        }
+    }
+
+    // Start at any corner and assign it (0, 0).
+    let corner: Node<Vec2> = [...graph.nodes.values()].find(
+        node => graph.getNeighbors(node).length === 2
+    )!;
+    let currValue: Vec2 = Vec2.ORIGIN.copy();
+    const gridWidth = Math.sqrt(graph.nodes.size);
+    const processedNodeIds = new Set<string>();
+    for (let i = 0; i < gridWidth; i++) {
+        // Assign coordinate to the bottom of the current column
+        corner.value = currValue.copy();
+        currValue.add(new Vec2(0, 1));
+        processedNodeIds.add(corner.id);
+
+        const cornerNeighbors = graph.getNeighbors(corner)
+            .filter(n => !processedNodeIds.has(n.id))
+            .map(node => ({
+                node,
+                neighbors: graph.getNeighbors(node).length
+            }));
+
+        let up: Node<Vec2>;
+        let right: Node<Vec2> | undefined;
+
+        // Messy, but it works.
+        if (i === 0) {
+            up = cornerNeighbors[0].node;
+            right = cornerNeighbors[1].node;
+        } else if (i < gridWidth - 2) {
+            up = cornerNeighbors.find(p => p.neighbors === 4)!.node;
+            right = cornerNeighbors.find(p => p.neighbors === 3)!.node;
+        } else if (i < gridWidth - 1) {
+            up = cornerNeighbors.find(p => p.neighbors === 4)!.node;
+            right = cornerNeighbors.find(p => p.neighbors === 2)!.node;
+        } else {
+            up = cornerNeighbors[0].node;
+        }
+
+        // Walk up the current column
+        for (let j = 0; j < gridWidth - 1; j++) {
+            up.value = currValue.copy();
+            currValue.add(new Vec2(0, 1));
+            processedNodeIds.add(up.id);
+
+            const upNeighbors = graph.getNeighbors(up).filter(n => !processedNodeIds.has(n.id));
+            if (i === 0) {
+                upNeighbors.sort(
+                    (a, b) => graph.getNeighbors(a).length - graph.getNeighbors(b).length
+                );
+            } else {
+                upNeighbors.sort((a, b) => {
+                    const aProcessed = graph.getNeighbors(a).filter(n => processedNodeIds.has(n.id)).length;
+                    const bProcessed = graph.getNeighbors(b).filter(n => processedNodeIds.has(n.id)).length;
+                    return bProcessed - aProcessed;
+                });
+            }
+
+            up = upNeighbors[0];
+        }
+
+        if (right) {
+            currValue = corner.value.copy().add(new Vec2(1, 0));
+            corner = right;
         }
     }
 
     return graph;
 }
 
-function part1(graph: Graph<string>): string | undefined {
-    interface Step {
-        node: Node<string>,
-        distance: number
-    };
-    // "Center" of the square graph is basically a circle. The center will have the shortest max distance to
-    // its farthest node.
-    let minDistance = Number.MAX_SAFE_INTEGER;
-    let minNode: Node<string> | undefined;
-    for (const [nodeId, node] of graph.nodes) {
-        const seen: Map<string, number> = new Map();
-        const queue: Queue<Step> = new Queue();
-        queue.enqueue({ node, distance: 0 });
-
-        while (!queue.isEmpty()) {
-            const step = queue.dequeue();
-            if (!step) {
-                continue;
-            }
-            const { node, distance } = step;
-            if (seen.has(node.id)) {
-                continue;
-            }
-            seen.set(node.id, distance);
-
-            const neighbors = graph.getNeighbors(node);
-            for (const neighbor of neighbors) {
-                queue.enqueue({
-                    node: neighbor,
-                    distance: distance + 1
-                });
-            }
-        }
-        const longestPathFromNode = Math.max(...seen.values());
-        if (longestPathFromNode < minDistance) {
-            minDistance = longestPathFromNode;
-            minNode = node;
-        }
-    }
-
-    return minNode?.id;
-}
-
-function part2(graph: Graph<string>): Vec2 | undefined {
-    const nodeIdToPoint: Record<string, Vec2> = {
-        '1': new Vec2(47, 30),
-        '2': new Vec2(29, 59),
-        '3': new Vec2(56, 35),
-    }
-
-    // We can:
-    //   - Find the manhattan distance from each point to 2026
-    //   - Pick the smallest distance
-    //   - Put each point possible that is within that distance and feed it into all other distance equations
-    //   - Return when all three equations are satisfied
-    interface Step {
-        node: Node<string>,
-        distance: number
-    };
-    interface ManhattanEquation {
-        distance: number,
-        point: Vec2,
-    }
-    const nodes = [graph.nodes.get('1')!, graph.nodes.get('2')!, graph.nodes.get('3')!];
-    const results: ManhattanEquation[] = [];
-    for (const node of nodes) {
-        // Find the shortest distance from each node to "2026".
-        const queue: Queue<Step> = new Queue();
-        const seen: Set<string> = new Set();
-        queue.enqueue({
-            node,
-            distance: 0
-        });
-
-        while(!queue.isEmpty()) {
-            const step = queue.dequeue();
-            if (!step) {
-                continue;
-            }
-            const { node: nodeStep , distance } = step;
-            if (nodeStep.id === '2026') {
-                results.push({
-                    point: nodeIdToPoint[node.id]!,
-                    distance
-                })
-                break;
-            }
-            if (seen.has(nodeStep.id)) {
-                continue;
-            }
-            seen.add(nodeStep.id);
-            const neighbors = graph.getNeighbors(nodeStep);
-            for (const neighbor of neighbors) {
-                queue.enqueue({
-                    node: neighbor,
-                    distance: distance + 1
-                });
-            }
-        }
-    }
-
-    // Manhattan distance equation: f(A, B) = Math.abs(A.x - B.x) + Math.abs(A.y - B.y);
-    // If we know A and f(A, B), we can bound the possible points that B must B.
-    // Consider, A = (2, 3) and f(A, B) = 10.
-    // 10 = Math.abs(2 - B.x) + Math.abs(3 - B.y)
-    // In the extremes, x and y don't move. Therefore, the range with which X and Y can live are
-    //     (-8 <= x <= 8), (-7 <= y <= 7)
-    // To solve, we can pick the point with the smallest manhattan distance and check all possibilities.
-    results.sort((a, b) => a.distance - b.distance);
-    const { distance, point } = results[0];
-    const pointsToCheck = point.neighborsWithinAtLeastManhattanDistance(distance, /* radiusOnly= */ true);
-    const resultsToCheck = results.slice(1);
-    for (const p of pointsToCheck) {
-        let found = true;
-        for (const result of resultsToCheck) {
-            const { distance: d, point: pT } = result;
-            if (pT.manhattanDistanceTo(p) !== d) {
-                found = false;
-                break;
-            }
-        }
-        if (found) {
-            // Why are there multiple (10) results here?
-            console.log(p);
+function part1(graph: Graph<Vec2>): Node<Vec2> | undefined {
+    const graphWidth = Math.sqrt(graph.nodes.size);
+    const center = (graphWidth - 1) / 2;
+    const centerVec = new Vec2(center, center);
+    for (const node of graph.nodes.values()) {
+        if (node.value.equals(centerVec)) {
+            return node;
         }
     }
     return undefined;
 }
 
+function part2(graph: Graph<Vec2>): Vec2 | undefined {
+    // We have arbitrarily selected a corner as (0, 0). If we were to translate the nodes of the square around the X, Y plane,
+    // that (0, 0) ends up at a random (X, Y). However, that could actually be any of:
+    //  - (X, Y)
+    //  - (X, -Y)
+    //  - (-X, Y)
+    //  - (-X, -Y)
+    //  - (Y, X)
+    //  - (Y, -X)
+    //  - (-Y, X)
+    //  - (-Y, -X)
+    // Three of our coordinates are fixed (1, 2, 3 at [47, 30], [29, 59], and [56, 35], respectively)
+    // So, if we can assume one of these, compute the translation vector for each of the 8 translations, there should be one case where that
+    // translation vector works for all three points. In that case, apply the translation vector to 2026 for the answer.
+    const p1 = graph.nodes.get('1')!.value;
+    const p2 = graph.nodes.get('2')!.value;
+    const p3 = graph.nodes.get('3')!.value;
+    const targetNode = graph.nodes.get('2026')!.value;
+
+    const fixed1 = new Vec2(47, 30);
+    const fixed2 = new Vec2(29, 59);
+    const fixed3 = new Vec2(56, 35);
+
+    for (let i = 0; i < 8; i++) {
+        const swap = (i & 4) !== 0;
+        const negX = (i & 2) !== 0;
+        const negY = (i & 1) !== 0;
+
+        const transform = (v: Vec2): Vec2 => {
+            const x = negX ? -v.x : v.x;
+            const y = negY ? -v.y : v.y;
+            return swap ? new Vec2(y, x) : new Vec2(x, y);
+        };
+
+        const t1 = transform(p1);
+        const translation = new Vec2(fixed1.x - t1.x, fixed1.y - t1.y);
+
+        const t2 = transform(p2).add(translation);
+        const t3 = transform(p3).add(translation);
+
+        if (t2.equals(fixed2) && t3.equals(fixed3)) {
+            return transform(targetNode).add(translation);
+        }
+    }
+
+    return undefined;
+}
+
 const graph = buildGraph(input);
+
 console.log('Part 1:', part1(graph));
 console.log('Part 2:', part2(graph));
