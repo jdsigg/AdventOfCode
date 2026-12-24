@@ -96,7 +96,7 @@ function parseInput(input: string[]): ParsedEquations {
 }
 
 /**
- * RREF results for X and Y.`
+ * RREF results for X and Y.
  */
 interface SystemSolutions {
     xSolution: RrefResult,
